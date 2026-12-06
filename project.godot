@@ -45,6 +45,8 @@ project/assembly_name="Arrow"
 
 pointing/android/enable_long_press_as_right_click=false
 pointing/android/enable_pan_and_scale_gestures=true
+pointing/emulate_mouse_from_touch.android=false
+pointing/emulate_touch_from_mouse.android=false
 
 [input]
 

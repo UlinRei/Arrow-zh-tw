@@ -42,8 +42,14 @@ func refresh_prompt_for(
 		if option in self:
 			self.set(option, dialog_options[option])
 	if IS_ANDROID:
-		use_native_dialog = true
-		filters = _android_native_filters(filters)
+		if file_mode == FileDialog.FILE_MODE_OPEN_DIR:
+			# The system picker hands back content:// URIs, which the project
+			# files cannot be written through. Browse shared storage in-app.
+			if not _prepare_android_shared_storage_dialog():
+				return
+		else:
+			use_native_dialog = true
+			filters = _android_native_filters(filters)
 	if display:
 		self.call_deferred("set_exclusive", true) # do not close by clicking outside the panel
 		self.call_deferred("popup") # `display` and refresh
@@ -51,6 +57,40 @@ func refresh_prompt_for(
 			_DIALOG_BLOCKED_VIEW_PER_SE = true
 			BlockingOverlay.set_visible(true)
 	pass
+
+const ANDROID_SHARED_ROOT := "/storage/emulated/0"
+
+func android_shared_storage_writable() -> bool:
+	var probe_dir := ANDROID_SHARED_ROOT.path_join("Arrow")
+	if not DirAccess.dir_exists_absolute(probe_dir):
+		if DirAccess.make_dir_recursive_absolute(probe_dir) != OK:
+			return false
+	var probe_path := probe_dir.path_join(".write_test")
+	var probe := FileAccess.open(probe_path, FileAccess.WRITE)
+	if probe == null:
+		return false
+	probe.close()
+	DirAccess.remove_absolute(probe_path)
+	return true
+
+
+func _prepare_android_shared_storage_dialog() -> bool:
+	if not android_shared_storage_writable():
+		# Opens the system "all files access" page for this app.
+		OS.request_permissions()
+		Main.Mind.show_error(
+			"Storage Permission Needed",
+			"ANDROID_STORAGE_PERMISSION_MESSAGE"
+		)
+		return false
+	use_native_dialog = false
+	access = FileDialog.ACCESS_FILESYSTEM
+	var start_dir := ANDROID_SHARED_ROOT.path_join("Arrow")
+	current_dir = start_dir
+	var window_size := Vector2(get_tree().root.get_visible_rect().size)
+	size = Vector2i(window_size * Vector2(0.8, 0.85))
+	return true
+
 
 func _android_native_filters(source_filters: PackedStringArray) -> PackedStringArray:
 	var adjusted := PackedStringArray()

@@ -860,6 +860,8 @@ class Mind :
 		for node_id in list:
 			if _SELECTED_NODES_IDS.has(node_id) == false:
 				_SELECTED_NODES_IDS.push_front(node_id)
+		# (the clear above reported an empty selection, so report the final one)
+		react_to_selection_change()
 		Grid.call_deferred("force_select_group", list, false)
 		pass
 

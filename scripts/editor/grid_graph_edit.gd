@@ -156,9 +156,10 @@ func _on_popup_request(_p = null) -> void:
 	GridContextMenu.call_deferred("show_up", global, offset_from_position(local))
 	pass
 
-func get_nodes_under_cursor(return_id:bool = false, return_first:bool = false) -> Array:
+func get_nodes_under_cursor(return_id:bool = false, return_first:bool = false, at_position = null) -> Array:
 	var nodes_there = []
-	var mouse_position = TheViewport.get_mouse_position()
+	# (`at_position` lets touch input ask about its own finger instead of the mouse)
+	var mouse_position = at_position if at_position is Vector2 else TheViewport.get_mouse_position()
 	for node_id in _DRAWN_NODES_BY_ID:
 		var node = _DRAWN_NODES_BY_ID[node_id]
 		if (
@@ -243,9 +244,9 @@ func get_first_available_slot(node_id:int, incoming:bool) -> int:
 			return slot_availability_map.find(true)
 	return -1
 
-func try_assisted_connection(outgoing:bool, first_side_slot:int, first_side_name:String) -> bool:
+func try_assisted_connection(outgoing:bool, first_side_slot:int, first_side_name:String, at_position = null) -> bool:
 	if _ALLOW_ASSISTED_CONNECTION:
-		var nodes_there = get_nodes_under_cursor()
+		var nodes_there = get_nodes_under_cursor(false, false, at_position)
 		if nodes_there.size() > 0:
 			# We try to connect to the first target ...
 			for target in nodes_there:
@@ -261,6 +262,14 @@ func try_assisted_connection(outgoing:bool, first_side_slot:int, first_side_name
 						# Return early and break the loop
 						return true
 	return false
+
+# Shared by mouse and touch: a connection released on an empty spot first tries to
+# attach to the node under the pointer, and otherwise offers quick node insertion.
+# Returns true when the caller should open the quick insertion menu.
+func connection_released_on_empty(node_name:String, slot:int, outgoing:bool, at_position = null) -> bool:
+	if try_assisted_connection(outgoing, slot, node_name, at_position):
+		return false
+	return _ALLOW_QUICK_NODE_INSERTION
 
 func _on_connection_with_empty(node_name:String, slot:int, release_position:Vector2, outgoing:bool) -> void:
 	if try_assisted_connection(outgoing, slot, node_name) == false:
@@ -281,6 +290,16 @@ func _on_node_selection(node) -> void:
 	var the_node_id = node._node_id;
 	# Note: following check is necessary,
 	# because `GraphEdit` lets (fires event for) reselection of a selected node.
+	# Downstream selection (Shift + Alt) ignores the clicked node as a target: it
+	# selects everything after the current selection. So it also works when the
+	# clicked node is already selected, and the clicked node is the start when
+	# nothing else is selected.
+	if Input.is_key_pressed(KEY_SHIFT) and Input.is_key_pressed(KEY_ALT):
+		var start_ids = _ALREADY_SELECTED_NODE_IDS.duplicate(true)
+		if start_ids.size() == 0:
+			start_ids = [the_node_id]
+		self._request_mind.call_deferred("branch_selection", [start_ids, the_node_id, true])
+		return
 	if _ALREADY_SELECTED_NODE_IDS.has(the_node_id) == false:
 		if Input.is_key_pressed(KEY_SHIFT): # Branch selection it is
 			var with_waterfall = Input.is_key_pressed(KEY_ALT)

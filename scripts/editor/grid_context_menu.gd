@@ -231,7 +231,9 @@ func show_up(on_position:Vector2, offset:Vector2, quick_insertion = null) -> voi
 func _position_android_overlay() -> void:
 	if _ANDROID_OVERLAY == null or _ANDROID_PANEL == null:
 		return
-	var viewport_size := get_viewport().get_visible_rect().size
+	# This script lives on the PopupPanel, whose own viewport is only as large as
+	# the popup. The overlay belongs to the main window, so measure that one.
+	var viewport_size := _ANDROID_OVERLAY.get_viewport().get_visible_rect().size
 	_ANDROID_OVERLAY.position = Vector2.ZERO
 	_ANDROID_OVERLAY.size = viewport_size
 	var desired_size := Vector2(480.0, 360.0)

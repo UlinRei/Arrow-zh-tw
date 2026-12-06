@@ -25,6 +25,24 @@ func register_connections() -> void:
 	DismissButton.pressed.connect(self.close_this_prompt, CONNECT_DEFERRED)
 	NewProjectTitle.text_changed.connect(self._on_project_title_changed, CONNECT_DEFERRED)
 	NewProjectFileName.text_changed.connect(self.validate_fields, CONNECT_DEFERRED)
+	if OS.has_feature("android"):
+		NewProjectFinalPath.focus_mode = Control.FOCUS_CLICK
+		NewProjectFinalPath.focus_entered.connect(self._on_android_final_path_tapped, CONNECT_DEFERRED)
+	pass
+
+# Android: tapping the full path lets the user pick the shared-storage work directory.
+func _on_android_final_path_tapped() -> void:
+	NewProjectFinalPath.release_focus()
+	var options = Settings.PATH_DIALOG_PROPERTIES.DIRECTORY.LOCAL_APP.duplicate(true)
+	Main.Mind.prompt_path_to(self, "_on_android_work_dir_selected", [], options)
+	pass
+
+func _on_android_work_dir_selected(dir:String) -> void:
+	dir = Helpers.Utils.try_making_clean_relative_dir(dir, true)
+	Main.change_local_app_dir_path_preference_in_runtime(dir)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	validate_fields()
 	pass
 
 func close_this_prompt() -> void:

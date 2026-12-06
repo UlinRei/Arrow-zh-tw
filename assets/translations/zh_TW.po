@@ -731,3 +731,181 @@ msgstr "請點選目標節點以選取路徑"
 
 msgid "Press Back again to exit"
 msgstr "再按一次返回鍵即可離開"
+
+msgid "Storage Permission Needed"
+msgstr "需要儲存空間權限"
+
+msgid "ANDROID_STORAGE_PERMISSION_MESSAGE"
+msgstr "請在系統設定頁面允許 Arrow 存取所有檔案，完成後返回 Arrow 並再點一次完整路徑。"
+
+msgid "Copied %d node(s)"
+msgstr "已複製 %d 個節點"
+
+msgid "Cut %d node(s)"
+msgstr "已剪下 %d 個節點"
+
+msgid "Pasted nodes"
+msgstr "已貼上節點"
+
+msgid "Selection cleared"
+msgstr "已取消選取"
+
+msgid "Copied to system clipboard"
+msgstr "已複製到系統剪貼簿"
+
+msgid "Pasted from system clipboard"
+msgstr "已從系統剪貼簿貼上"
+
+msgid "Deleted %d node(s)"
+msgstr "已刪除 %d 個節點"
+
+msgid "Selected %d node(s)"
+msgstr "已選取 %d 個節點"
+
+msgid "Nothing to paste"
+msgstr "沒有可貼上的內容"
+
+msgid "Invalid Operation!"
+msgstr "無效的操作！"
+
+msgid "Unsafe Operation Ignored!"
+msgstr "已略過不安全的操作！"
+
+msgid "Referenced resource(s): "
+msgstr "被引用的資源："
+
+msgid "USED_RESOURCE_NOT_REMOVED"
+msgstr "無法移除此資源，因為其他節點或資源仍依賴它。"
+
+msgid "MAY_BE_USED_SCENE_NOT_REMOVED"
+msgstr "例如，此場景的某個子節點可能被其他場景的跳轉所引用。"
+
+msgid "REFERENCED_RESOURCE_NOT_REMOVED"
+msgstr ""
+"您要移除的資源中，至少有一項被其他資源或節點所需要。"
+"為了維持連貫性與安全，除非一併移除引用它的項目，否則無法繼續此操作。\n\n"
+
+msgid "Unsafe Move Detected!"
+msgstr "偵測到不安全的移動！"
+
+msgid "IMMOVABLE_NODES_ERROR"
+msgstr "基於連貫性與安全（例如場景的入口節點），無法移動全部或部分節點。\n\n"
+
+msgid "Immovable(s): "
+msgstr "無法移動："
+
+msgid "Move What's Safe (%s)"
+msgstr "僅移動安全的部分（%s）"
+
+msgid "Merger Detected [Experimental!]"
+msgstr "偵測到合併操作［實驗性功能！］"
+
+msgid "MERGER_OPERATION_DESCRIPTION"
+msgstr ""
+"您正要貼上來自 `{origin}`（章節 {cid}）的資源，包含：{statistics}\n"
+"其中 {main_count} 項為主要資源，其餘為被引用的相依資源。\n\n"
+
+msgid "NODES_FIELD_NAME"
+msgid_plural "NODES_FIELD_NAME_PLURAL"
+msgstr[0] "節點"
+
+msgid "VARIABLES_FIELD_NAME"
+msgid_plural "VARIABLES_FIELD_NAME_PLURAL"
+msgstr[0] "變數"
+
+msgid "CHARACTERS_FIELD_NAME"
+msgid_plural "CHARACTERS_FIELD_NAME_PLURAL"
+msgstr[0] "角色"
+
+msgid "MERGER_OPERATION_STRATEGY_CHOICE"
+msgstr "若存在 UID 相同的可共用資源，請選擇合併策略："
+
+msgid "Reuse"
+msgstr "沿用既有"
+
+msgid "Recreate"
+msgstr "重新建立"
+
+msgid "Path:"
+msgstr "路徑："
+
+msgid "Favorites:"
+msgstr "我的最愛："
+
+msgid "Recent:"
+msgstr "最近使用："
+
+msgid "Directories & Files:"
+msgstr "資料夾與檔案："
+
+msgid "File:"
+msgstr "檔案："
+
+msgid "Filter:"
+msgstr "篩選："
+
+msgid "Directory:"
+msgstr "資料夾："
+
+msgid "Name:"
+msgstr "名稱："
+
+msgid "Go to previous folder."
+msgstr "回到上一個資料夾。"
+
+msgid "Go to next folder."
+msgstr "前往下一個資料夾。"
+
+msgid "Go to parent folder."
+msgstr "前往上層資料夾。"
+
+msgid "Refresh files."
+msgstr "重新整理檔案。"
+
+msgid "(Un)favorite current folder."
+msgstr "加入或移除目前資料夾的最愛。"
+
+msgid "Create a new folder."
+msgstr "建立新資料夾。"
+
+msgid "Toggle the visibility of hidden files."
+msgstr "切換隱藏檔案的顯示。"
+
+msgid "View items as a grid of thumbnails."
+msgstr "以縮圖格狀檢視項目。"
+
+msgid "View items as a list."
+msgstr "以清單檢視項目。"
+
+msgid "Create Folder"
+msgstr "建立資料夾"
+
+msgid "Directory Name:"
+msgstr "資料夾名稱："
+
+msgid "Move Favorite Up"
+msgstr "最愛上移"
+
+msgid "Move Favorite Down"
+msgstr "最愛下移"
+
+msgid "Sort files"
+msgstr "排序檔案"
+
+msgid "Name (A-Z)"
+msgstr "名稱（A-Z）"
+
+msgid "Name (Z-A)"
+msgstr "名稱（Z-A）"
+
+msgid "Last Modified"
+msgstr "最後修改"
+
+msgid "First Modified"
+msgstr "最早修改"
+
+msgid "All Files"
+msgstr "所有檔案"
+
+msgid "Connection removed"
+msgstr "已移除連接線"

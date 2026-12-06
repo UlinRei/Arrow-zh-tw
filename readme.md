@@ -15,16 +15,16 @@ Arrow 遊戲敘事設計工具的台灣繁體中文翻譯與社群維護版本�
 ## 目前版本
 
 - 上游版本：Arrow 3.1.0
-- 社群版本標記：`3.1.0-ZhTW-2`
+- 社群版本標記：`3.1.0-ZhTW-3`
 - 翻譯語系：台灣繁體中文（`zh_TW`）
 - 中文預設字型：Noto Sans CJK TC Medium
 
 ## 下載正式版本
 
-目前正式版本為 [Arrow 3.1.0-ZhTW-2](https://github.com/UlinRei/Arrow-zh-tw/releases/tag/v3.1.0-ZhTW-2)：
+目前正式版本為 [Arrow 3.1.0-ZhTW-3](https://github.com/UlinRei/Arrow-zh-tw/releases/tag/v3.1.0-ZhTW-3)：
 
-- [Windows x86_64](https://github.com/UlinRei/Arrow-zh-tw/releases/download/v3.1.0-ZhTW-2/Arrow-3.1.0-ZhTW-2-Windows-x86_64.zip)：解壓縮後，讓 `Arrow.exe` 與 `Arrow.pck` 保持在同一資料夾，再執行 `Arrow.exe`。
-- [Linux x86_64](https://github.com/UlinRei/Arrow-zh-tw/releases/download/v3.1.0-ZhTW-2/Arrow-3.1.0-ZhTW-2-Linux-x86_64.tar.gz)：解壓縮後，讓 `Arrow.x86_64` 與 `Arrow.pck` 保持在同一資料夾，再執行 `Arrow.x86_64`。
+- [Windows x86_64](https://github.com/UlinRei/Arrow-zh-tw/releases/download/v3.1.0-ZhTW-3/Arrow-3.1.0-ZhTW-3-Windows-x86_64.zip)：解壓縮後，讓 `Arrow.exe` 與 `Arrow.pck` 保持在同一資料夾，再執行 `Arrow.exe`。
+- [Linux x86_64](https://github.com/UlinRei/Arrow-zh-tw/releases/download/v3.1.0-ZhTW-3/Arrow-3.1.0-ZhTW-3-Linux-x86_64.tar.gz)：解壓縮後，讓 `Arrow.x86_64` 與 `Arrow.pck` 保持在同一資料夾，再執行 `Arrow.x86_64`。
 
 這是非官方繁體中文社群版本。
 
@@ -59,8 +59,8 @@ Arrow 本身是一套自由、開放原始碼的視覺化遊戲敘事設計工�
    也可依需求單獨選擇 **Build Windows** 或 **Build Linux**。
 3. 按下 **Run workflow** 並選擇要建置的分支。
 4. 等待建置完成後，從該次執行頁面的 **Artifacts** 下載所需平台：
-   - `Arrow-3.1.0-ZhTW-2-Windows-x86_64`
-   - `Arrow-3.1.0-ZhTW-2-Linux-x86_64`
+   - `Arrow-3.1.0-ZhTW-3-Windows-x86_64`
+   - `Arrow-3.1.0-ZhTW-3-Linux-x86_64`
 5. 解壓縮下載的 Artifact，將平台執行檔與 `Arrow.pck` 保持在同一資料夾。
 
    Windows 請執行 `Arrow.exe`。
