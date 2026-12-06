@@ -695,3 +695,39 @@ msgstr "◆ 終止節點：{name}（UID：{uid}）"
 
 msgid "Clears Console & State of Play"
 msgstr "清除主控台與播放狀態"
+
+msgid "Delete"
+msgstr "刪除"
+
+msgid "Copy"
+msgstr "複製"
+
+msgid "Cut"
+msgstr "剪下"
+
+msgid "Paste"
+msgstr "貼上"
+
+msgid "Select All"
+msgstr "全選"
+
+msgid "Deselect"
+msgstr "取消選取"
+
+msgid "Branch Select"
+msgstr "分支選取"
+
+msgid "Downstream Select"
+msgstr "下游選取"
+
+msgid "System Copy"
+msgstr "系統複製"
+
+msgid "System Paste"
+msgstr "系統貼上"
+
+msgid "Tap the target node to select the path"
+msgstr "請點選目標節點以選取路徑"
+
+msgid "Press Back again to exit"
+msgstr "再按一次返回鍵即可離開"

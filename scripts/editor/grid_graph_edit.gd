@@ -937,6 +937,25 @@ func update_zoom(magnitude: float, direction: bool) -> void:
 		self.set("zoom", new_zoom)
 	pass
 
+func request_remove_selected_nodes() -> void:
+	if _ALREADY_SELECTED_NODE_IDS.size() == 0:
+		return
+	var non_removables = Main.Mind.batch_remove_resources(_ALREADY_SELECTED_NODE_IDS, "nodes", true, true, true)
+	if non_removables.names.size() == 0:
+		_request_mind("remove_selected_nodes", null)
+	else:
+		Main.Mind.Notifier.call_deferred(
+			"show_notification",
+			"Unable to Remove!",
+			(
+				tr("UNABLE_TO_REMOVE_FROM_GRID") +
+				tr("Non-removable(s): ") + Helpers.Utils.stringify_json(non_removables.names, "") + "\n"
+			),
+			[],
+			Settings.CAUTION_COLOR
+		)
+	pass
+
 func _gui_input(event: InputEvent) -> void:
 	if (
 		OS.has_feature("android")
@@ -957,21 +976,7 @@ func _gui_input(event: InputEvent) -> void:
 		if event.is_echo() == false && event.is_pressed() == true:
 			match event.get_keycode():
 				KEY_DELETE:
-					if _ALREADY_SELECTED_NODE_IDS.size() != 0:
-						var non_removables = Main.Mind.batch_remove_resources(_ALREADY_SELECTED_NODE_IDS, "nodes", true, true, true)
-						if non_removables.names.size() == 0:
-							_request_mind("remove_selected_nodes", null)
-						else:
-							Main.Mind.Notifier.call_deferred(
-								"show_notification",
-								"Unable to Remove!",
-								(
-									tr("UNABLE_TO_REMOVE_FROM_GRID") +
-									tr("Non-removable(s): ") + Helpers.Utils.stringify_json(non_removables.names, "") + "\n"
-								),
-								[],
-								Settings.CAUTION_COLOR
-							)
+					request_remove_selected_nodes()
 		# With Modifiers
 		if event.is_ctrl_pressed():
 			# > Press

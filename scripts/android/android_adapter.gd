@@ -30,6 +30,39 @@ const ANDROID_QUERY_FONT_SIZE := 22
 const ANDROID_PROJECT_TITLE_FONT_SIZE := 22
 const ANDROID_SCENE_TITLE_FONT_SIZE := 26
 const ANDROID_INSPECTOR_BLOCKER_FONT_SIZE := 22
+const TOUCH_TOOLS_FONT_SIZE := 22
+const TOUCH_TOOLS_BUTTON_HEIGHT := 56.0
+const TOUCH_TOOLS_BOTTOM_GAP := 12.0
+const BACK_DEBOUNCE_MS := 250
+const BACK_EXIT_WINDOW_MS := 2000
+const KEY_PAN_STEP := 96.0
+const BLOCKING_PANELS_BACK_ORDER := [
+	"notification",
+	"about",
+	"authors",
+	"preferences",
+	"new_project_prompt",
+	"console",
+]
+# Tool id, English msgid (translated through tr()), needs a selection.
+const TOUCH_TOOL_SPECS := [
+	["delete", "Delete", true],
+	["copy", "Copy", true],
+	["cut", "Cut", true],
+	["paste", "Paste", false],
+	["select_all", "Select All", false],
+	["deselect", "Deselect", true],
+	["branch", "Branch Select", true],
+	["downstream", "Downstream Select", true],
+	["system_copy", "System Copy", true],
+	["system_paste", "System Paste", false],
+]
+
+enum BranchMode {
+	OFF,
+	BRANCH,
+	DOWNSTREAM,
+}
 
 enum CanvasMode {
 	NONE,
@@ -103,6 +136,13 @@ var _query_inspector_was_visible := false
 var _query_focus_active := false
 var _keyboard_was_visible := false
 var _popup_touch_states: Dictionary = {}
+var _tools_panel: PanelContainer
+var _tool_buttons: Dictionary = {}
+var _toast_label: Label
+var _toast_tween: Tween
+var _branch_mode := BranchMode.OFF
+var _last_back_ms := -10000
+var _last_back_exit_hint_ms := -10000
 
 
 func _enter_tree() -> void:
@@ -188,6 +228,7 @@ func _setup_android() -> void:
 	)
 
 	_setup_complete = true
+	_build_touch_tools()
 	_configure_optional_android_controls()
 	_apply_android_ui_scale()
 	_enlarge_graph_toolbar.call_deferred()
@@ -226,25 +267,25 @@ func _configure_optional_android_controls() -> void:
 
 
 func _install_touch_control_handlers(node: Node) -> void:
+	# The desktop popup is unused on Android. Its controls are reparented into
+	# the Android overlay, which needs the same touch-to-button routing.
 	if (
-		(ContextMenu != null and (node == ContextMenu or ContextMenu.is_ancestor_of(node)))
-		or (
-			AndroidContextOverlay != null
-			and (
-				node == AndroidContextOverlay
-				or AndroidContextOverlay.is_ancestor_of(node)
-			)
-		)
+		ContextMenu != null
+		and (node == ContextMenu or ContextMenu.is_ancestor_of(node))
 	):
 		return
 	if not node.has_meta("android_touch_tree_handler"):
 		node.set_meta("android_touch_tree_handler", true)
 		node.child_entered_tree.connect(_install_touch_control_handlers)
+	var in_android_overlay := (
+		AndroidContextOverlay != null
+		and AndroidContextOverlay.is_ancestor_of(node)
+	)
 	if (
 		node is BaseButton
 		or node is LineEdit
 		or node is TextEdit
-		or node is ItemList
+		or (node is ItemList and not in_android_overlay)
 		or node is TabBar
 		or node is HSlider
 		or node is VSlider
@@ -716,13 +757,14 @@ func handle_raw_touch_input(event: InputEvent) -> void:
 		_handle_pan_gesture(event)
 	elif event is InputEventMagnifyGesture:
 		_handle_magnify_gesture(event)
-	elif (
-		event is InputEventKey
-		and event.pressed
-		and not event.echo
-		and event.keycode == KEY_BACKSPACE
-	):
-		_schedule_android_backspace_fallback()
+	elif event is InputEventKey:
+		if (
+			event.pressed
+			and not event.echo
+			and event.keycode == KEY_BACKSPACE
+		):
+			_schedule_android_backspace_fallback()
+		_handle_hardware_key(event)
 
 
 func _schedule_android_backspace_fallback() -> void:
@@ -877,7 +919,7 @@ func _handle_android_menu_touch(event: InputEventScreenTouch) -> bool:
 
 
 func _is_touch_control_area(global_position: Vector2) -> bool:
-	for panel in [InspectorPanel, BottomPanel, NewDocumentPanel]:
+	for panel in [InspectorPanel, BottomPanel, NewDocumentPanel, _tools_panel]:
 		if (
 			panel != null
 			and panel.is_visible_in_tree()
@@ -1107,6 +1149,8 @@ func _finish_node_hold(release_position: Vector2) -> void:
 	_cancel_node_hold()
 	if was_long_press or was_dragging or was_resizing:
 		# The menu was already shown while the finger was held.
+		get_viewport().set_input_as_handled()
+	elif _try_branch_select(held_node_id):
 		get_viewport().set_input_as_handled()
 	else:
 		_last_node_tap_time_ms = Time.get_ticks_msec()
@@ -1401,6 +1445,7 @@ func _process(delta: float) -> void:
 
 	_update_text_control_long_press()
 	_update_keyboard_avoidance(delta)
+	_update_touch_tools()
 
 
 func _update_text_control_long_press() -> void:
@@ -1536,3 +1581,367 @@ func _calculate_keyboard_shift(
 		0.0
 	)
 	return requested_shift
+
+
+# ---------------------------------------------------------------------------
+# Touch tools: selection, clipboard and deletion without a mouse or keyboard.
+# ---------------------------------------------------------------------------
+
+func _build_touch_tools() -> void:
+	_tools_panel = PanelContainer.new()
+	_tools_panel.name = "AndroidTouchTools"
+	_tools_panel.top_level = true
+	_tools_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_tools_panel.visible = false
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_tools_panel.add_child(row)
+	for spec in TOUCH_TOOL_SPECS:
+		var button := Button.new()
+		button.name = String(spec[0])
+		button.text = tr(String(spec[1]))
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0.0, TOUCH_TOOLS_BUTTON_HEIGHT)
+		button.add_theme_font_size_override("font_size", TOUCH_TOOLS_FONT_SIZE)
+		button.pressed.connect(_on_touch_tool_pressed.bind(String(spec[0])))
+		row.add_child(button)
+		_tool_buttons[String(spec[0])] = button
+	_toast_label = Label.new()
+	_toast_label.name = "AndroidToast"
+	_toast_label.top_level = true
+	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_label.visible = false
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.add_theme_font_size_override("font_size", TOUCH_TOOLS_FONT_SIZE)
+	var toast_style := StyleBoxFlat.new()
+	toast_style.bg_color = Color(0.08, 0.08, 0.08, 0.92)
+	toast_style.set_corner_radius_all(8)
+	toast_style.set_content_margin_all(12.0)
+	_toast_label.add_theme_stylebox_override("normal", toast_style)
+	# Added through Main so the tree handler installs touch routing on the buttons.
+	Main.add_child(_tools_panel)
+	Main.add_child(_toast_label)
+
+
+func _selected_node_ids() -> Array:
+	return Grid._ALREADY_SELECTED_NODE_IDS
+
+
+func _mind_object() -> Object:
+	return Main.get("Mind") as Object
+
+
+func _update_touch_tools() -> void:
+	if _tools_panel == null or Grid == null:
+		return
+	var mind := _mind_object()
+	var show_tools := (
+		mind != null
+		and Grid.is_visible_in_tree()
+		and not _is_modal_ui_open()
+		and DisplayServer.virtual_keyboard_get_height() <= 0
+		and not _query_focus_active
+	)
+	if _tools_panel.visible != show_tools:
+		_tools_panel.visible = show_tools
+	if not show_tools:
+		return
+	var has_selection := _selected_node_ids().size() > 0
+	var has_clipboard: bool = mind.clipboard_available()
+	if _branch_mode != BranchMode.OFF and not has_selection:
+		_set_branch_mode(BranchMode.OFF)
+	for spec in TOUCH_TOOL_SPECS:
+		var id := String(spec[0])
+		var button := _tool_buttons[id] as Button
+		var wanted := true
+		if bool(spec[2]):
+			wanted = has_selection
+		elif id == "paste":
+			wanted = has_clipboard
+		if button.visible != wanted:
+			button.visible = wanted
+	(_tool_buttons["branch"] as Button).modulate = (
+		Color(1.0, 0.85, 0.35) if _branch_mode == BranchMode.BRANCH else Color.WHITE
+	)
+	(_tool_buttons["downstream"] as Button).modulate = (
+		Color(1.0, 0.85, 0.35) if _branch_mode == BranchMode.DOWNSTREAM else Color.WHITE
+	)
+	_tools_panel.reset_size()
+	var viewport_size := get_viewport().get_visible_rect().size
+	var grid_rect := Grid.get_global_rect()
+	var bottom_y := viewport_size.y
+	if BottomPanel != null and BottomPanel.is_visible_in_tree():
+		bottom_y = BottomPanel.get_global_rect().position.y
+	_tools_panel.global_position = Vector2(
+		clampf(
+			grid_rect.get_center().x - _tools_panel.size.x * 0.5,
+			8.0,
+			maxf(8.0, viewport_size.x - _tools_panel.size.x - 8.0)
+		),
+		bottom_y - _tools_panel.size.y - TOUCH_TOOLS_BOTTOM_GAP
+	)
+	if _toast_label != null and _toast_label.visible:
+		_toast_label.reset_size()
+		_toast_label.global_position = Vector2(
+			clampf(
+				grid_rect.get_center().x - _toast_label.size.x * 0.5,
+				8.0,
+				maxf(8.0, viewport_size.x - _toast_label.size.x - 8.0)
+			),
+			_tools_panel.global_position.y - _toast_label.size.y - 10.0
+		)
+
+
+func _is_modal_ui_open() -> bool:
+	if (
+		AndroidContextOverlay != null
+		and AndroidContextOverlay.is_visible_in_tree()
+	):
+		return true
+	for panel in Settings.BLOCKING_PANELS:
+		if Main.UI.is_panel_open(panel):
+			return true
+	return false
+
+
+func _view_center_document_offset() -> Vector2:
+	return Grid.view_to_document_vector(
+		Grid.offset_from_position(Grid.size * 0.5)
+	)
+
+
+func _on_touch_tool_pressed(tool_id: String) -> void:
+	match tool_id:
+		"delete":
+			Grid.request_remove_selected_nodes()
+		"copy":
+			_clipboard_push_selection(Settings.CLIPBOARD_MODE.COPY)
+		"cut":
+			_clipboard_push_selection(Settings.CLIPBOARD_MODE.CUT)
+		"paste":
+			Grid._request_mind("clipboard_pull", _view_center_document_offset())
+		"select_all":
+			Grid._request_mind("select_all_nodes_in_scene", null)
+		"deselect":
+			_set_branch_mode(BranchMode.OFF)
+			_clear_selection()
+		"branch":
+			_toggle_branch_mode(BranchMode.BRANCH)
+		"downstream":
+			_toggle_branch_mode(BranchMode.DOWNSTREAM)
+		"system_copy":
+			if _selected_node_ids().size() > 0:
+				Grid._request_mind("clean_clipboard", null)
+				Grid._request_mind("os_clipboard_push", [[], "nodes", false])
+		"system_paste":
+			Grid._request_mind(
+				"os_clipboard_pull",
+				[null, _view_center_document_offset()]
+			)
+
+
+func _clipboard_push_selection(mode) -> void:
+	if _selected_node_ids().size() == 0:
+		return
+	Grid._request_mind("clean_clipboard", null)
+	Grid._request_mind("clipboard_push_selection", mode)
+
+
+func _toggle_branch_mode(mode: int) -> void:
+	_set_branch_mode(BranchMode.OFF if _branch_mode == mode else mode)
+	if _branch_mode != BranchMode.OFF:
+		_show_toast(tr("Tap the target node to select the path"))
+
+
+func _set_branch_mode(mode: int) -> void:
+	_branch_mode = mode
+
+
+func _try_branch_select(target_node_id: int) -> bool:
+	if _branch_mode == BranchMode.OFF:
+		return false
+	var selection := _selected_node_ids()
+	if selection.size() == 0 or selection.has(target_node_id):
+		return false
+	var with_waterfall := _branch_mode == BranchMode.DOWNSTREAM
+	_set_branch_mode(BranchMode.OFF)
+	Grid._request_mind.call_deferred(
+		"branch_selection",
+		[selection.duplicate(true), target_node_id, with_waterfall]
+	)
+	return true
+
+
+func _show_toast(text: String) -> void:
+	if _toast_label == null:
+		return
+	if _toast_tween != null and _toast_tween.is_valid():
+		_toast_tween.kill()
+	_toast_label.text = text
+	_toast_label.modulate.a = 1.0
+	_toast_label.visible = true
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(1.6)
+	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, 0.3)
+	_toast_tween.tween_callback(_toast_label.hide)
+
+
+# ---------------------------------------------------------------------------
+# Back button and hardware keyboard mapping.
+# ---------------------------------------------------------------------------
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _setup_complete:
+		_on_back_requested()
+
+
+func _on_back_requested() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_back_ms < BACK_DEBOUNCE_MS:
+		return
+	_last_back_ms = now
+	if _dismiss_topmost_ui():
+		return
+	# Nothing left to dismiss: require a second press so a stray swipe or tap
+	# cannot close the project.
+	if now - _last_back_exit_hint_ms <= BACK_EXIT_WINDOW_MS:
+		Main.safe_quit_app()
+		return
+	_last_back_exit_hint_ms = now
+	_show_toast(tr("Press Back again to exit"))
+
+
+func _dismiss_topmost_ui() -> bool:
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is LineEdit or focused is TextEdit:
+		focused.release_focus()
+		DisplayServer.virtual_keyboard_hide()
+		return true
+	if (
+		AndroidContextOverlay != null
+		and AndroidContextOverlay.is_visible_in_tree()
+	):
+		AndroidContextOverlay.hide()
+		return true
+	for panel in BLOCKING_PANELS_BACK_ORDER:
+		if Main.UI.is_panel_open(panel):
+			Main.UI.set_panel_visibility(panel, false)
+			return true
+	if _branch_mode != BranchMode.OFF:
+		_set_branch_mode(BranchMode.OFF)
+		return true
+	if _selected_node_ids().size() > 0:
+		_clear_selection()
+		return true
+	if InspectorPanel != null and InspectorPanel.is_visible_in_tree():
+		Main.UI.set_panel_visibility("inspector", false)
+		return true
+	return false
+
+
+func _handle_hardware_key(event: InputEventKey) -> void:
+	if not event.pressed:
+		return
+	if event.keycode == KEY_BACK:
+		_on_back_requested()
+		get_viewport().set_input_as_handled()
+		return
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused is LineEdit or focused is TextEdit:
+		if event.keycode == KEY_ESCAPE and not event.echo:
+			_dismiss_topmost_ui()
+			get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_ESCAPE:
+		if not event.echo:
+			_dismiss_topmost_ui()
+		get_viewport().set_input_as_handled()
+		return
+	# Everything below edits the graph, which is only reachable when no modal UI
+	# is covering it and the graph (or nothing) has keyboard focus.
+	if _is_modal_ui_open() or Grid == null or not Grid.is_visible_in_tree():
+		return
+	if focused != null and focused != Grid:
+		return
+	var handled := false
+	if event.ctrl_pressed or event.meta_pressed:
+		handled = _handle_ctrl_key(event)
+	elif not event.echo and (
+		event.keycode == KEY_DELETE or event.keycode == KEY_BACKSPACE
+	):
+		# Soft and compact keyboards often have no Delete key.
+		handled = _selected_node_ids().size() > 0
+		if handled:
+			Grid.request_remove_selected_nodes()
+	else:
+		handled = _handle_arrow_pan(event)
+	if handled:
+		get_viewport().set_input_as_handled()
+
+
+func _handle_ctrl_key(event: InputEventKey) -> bool:
+	match event.keycode:
+		KEY_A:
+			if event.echo:
+				return true
+			Grid._request_mind("select_all_nodes_in_scene", null)
+			return true
+		KEY_C:
+			if event.echo:
+				return true
+			if event.shift_pressed:
+				_on_touch_tool_pressed("system_copy")
+			else:
+				_clipboard_push_selection(Settings.CLIPBOARD_MODE.COPY)
+			return true
+		KEY_X:
+			if not event.echo:
+				_clipboard_push_selection(Settings.CLIPBOARD_MODE.CUT)
+			return true
+		KEY_V:
+			if not event.echo:
+				_on_touch_tool_pressed(
+					"system_paste" if event.shift_pressed else "paste"
+				)
+			return true
+		KEY_0, KEY_KP_0:
+			Grid.set_zoom(Grid.DEFAULT_ZOOM)
+			return true
+		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+			Grid.update_zoom(1, true)
+			return true
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			Grid.update_zoom(1, false)
+			return true
+		KEY_UP:
+			Grid.update_selected_nodes_offset(Vector2.UP, null, event.shift_pressed)
+			return true
+		KEY_DOWN:
+			Grid.update_selected_nodes_offset(Vector2.DOWN, null, event.shift_pressed)
+			return true
+		KEY_LEFT:
+			Grid.update_selected_nodes_offset(Vector2.LEFT, null, event.shift_pressed)
+			return true
+		KEY_RIGHT:
+			Grid.update_selected_nodes_offset(Vector2.RIGHT, null, event.shift_pressed)
+			return true
+	# Ctrl+S, Ctrl+Z, Ctrl+Y and the rest continue to Mind.handle_shortcuts().
+	return false
+
+
+func _handle_arrow_pan(event: InputEventKey) -> bool:
+	var direction := Vector2.ZERO
+	match event.keycode:
+		KEY_UP:
+			direction = Vector2.UP
+		KEY_DOWN:
+			direction = Vector2.DOWN
+		KEY_LEFT:
+			direction = Vector2.LEFT
+		KEY_RIGHT:
+			direction = Vector2.RIGHT
+		_:
+			return false
+	var step := KEY_PAN_STEP * (3.0 if event.shift_pressed else 1.0)
+	Grid.set_scroll_offset(Grid.get_scroll_offset() + direction * step)
+	return true

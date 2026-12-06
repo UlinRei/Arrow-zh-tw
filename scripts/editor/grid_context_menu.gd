@@ -41,6 +41,8 @@ var _android_list_touch_origin := Vector2.ZERO
 var _android_list_last_position := Vector2.ZERO
 var _android_list_velocity := 0.0
 var _android_list_dragging := false
+var _android_list_last_tap_index := -1
+var _android_list_last_tap_ms := -1000
 var _android_setup_complete := false
 
 func _ready() -> void:
@@ -108,9 +110,17 @@ func _on_android_list_gui_input(event: InputEvent) -> void:
 			_android_list_velocity = 0.0
 			_android_list_dragging = false
 		elif event.index == _android_list_touch_index:
-			if _android_list_dragging:
-				NodeInsertList.accept_event()
+			var was_dragging := _android_list_dragging
+			var press_origin := _android_list_touch_origin
 			_android_list_touch_index = -1
+			_android_list_dragging = false
+			if was_dragging:
+				NodeInsertList.accept_event()
+			elif press_origin.distance_to(event.position) <= 24.0:
+				# Touch input is not turned into mouse clicks on Android, so a
+				# short tap has to select (or activate) the list item itself.
+				_android_list_tap(event.position)
+				NodeInsertList.accept_event()
 		return
 	if event is InputEventScreenDrag and event.index == _android_list_touch_index:
 		var total_drag: Vector2 = event.position - _android_list_touch_origin
@@ -126,6 +136,34 @@ func _on_android_list_gui_input(event: InputEvent) -> void:
 			_android_list_velocity = -event.velocity.y
 			_android_list_last_position = event.position
 			NodeInsertList.accept_event()
+
+
+func _android_list_tap(local_position: Vector2) -> void:
+	var item_index: int = NodeInsertList.get_item_at_position(local_position, true)
+	if item_index < 0 or not NodeInsertList.is_item_selectable(item_index):
+		return
+	var now: int = Time.get_ticks_msec()
+	var is_double_tap: bool = (
+		item_index == _android_list_last_tap_index
+		and now - _android_list_last_tap_ms <= 340
+	)
+	_android_list_last_tap_index = item_index
+	_android_list_last_tap_ms = now
+	if _QUICK_INSERT_MODE:
+		NodeInsertList.select(item_index, true)
+		NodeInsertList.item_selected.emit(item_index)
+		return
+	# Multi-select list: a tap toggles the item, like Ctrl+click on desktop.
+	if NodeInsertList.is_selected(item_index) and not is_double_tap:
+		NodeInsertList.deselect(item_index)
+		NodeInsertList.multi_selected.emit(item_index, false)
+	else:
+		if not NodeInsertList.is_selected(item_index):
+			NodeInsertList.select(item_index, false)
+			NodeInsertList.multi_selected.emit(item_index, true)
+		if is_double_tap:
+			_android_list_last_tap_ms = -1000
+			NodeInsertList.item_activated.emit(item_index)
 
 
 func _process(delta: float) -> void:
