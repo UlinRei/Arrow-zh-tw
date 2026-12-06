@@ -9,3 +9,6 @@
 
 # Local export artifacts
 /build/
+
+# Android release signing key (kept locally, never committed)
+/signing/
